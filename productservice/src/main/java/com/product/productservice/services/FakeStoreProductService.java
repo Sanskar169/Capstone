@@ -1,6 +1,7 @@
 package com.product.productservice.services;
 
 import com.product.productservice.dto.FakeStoreProductDto;
+import com.product.productservice.exceptions.ProductNotFoundException;
 import com.product.productservice.models.Category;
 import com.product.productservice.models.Product;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,11 +38,16 @@ public class FakeStoreProductService implements ProductService{
         return p;
     }
     @Override
-    public Product getSingleProduct(Long id) {
+    public Product getSingleProduct(Long id) throws ProductNotFoundException {
+//        int a = 1 / 0; for execption handling
         FakeStoreProductDto productDto = restTemplate.getForObject(
                 "https://fakestoreapi.com/products/"+id , FakeStoreProductDto.class
         );
 
+        if(productDto == null){
+            //if prodycct is not found
+            throw new ProductNotFoundException("Product with "+id+" not found");
+        }
         return convertFakeStoreProductToProduct(productDto);
     }
 
@@ -57,6 +63,7 @@ public class FakeStoreProductService implements ProductService{
     }
 
     public Product replaceProduct(Long id, Product product){
+        //here we have convert the Produt to fakeStoreProduct in order to get the corret response due to the differenes in Category
 
         RequestCallback  requestCallback =restTemplate.httpEntityCallback(new FakeStoreProductDto(), FakeStoreProductDto.class);
         HttpMessageConverterExtractor<FakeStoreProductDto> requestExtractor = new HttpMessageConverterExtractor<>(FakeStoreProductDto.class, restTemplate.getMessageConverters());
@@ -64,8 +71,44 @@ public class FakeStoreProductService implements ProductService{
         return convertFakeStoreProductToProduct(response);
     }
 
+    @Override
+    public Product updatePartialProduct(Long id, Product product) {
+        FakeStoreProductDto dto = new FakeStoreProductDto();
+        dto.setTitle(product.getTitle());
+        dto.setPrice(product.getPrice());
+        dto.setDescription(product.getDescription());
+        dto.setImage(product.getImageUrl());
+        dto.setCategory(product.getCategory().getName());
+
+        RequestCallback requestCallback = restTemplate.httpEntityCallback(dto, FakeStoreProductDto.class);
+        HttpMessageConverterExtractor<FakeStoreProductDto> requestExtractor =
+                new HttpMessageConverterExtractor<>(FakeStoreProductDto.class, restTemplate.getMessageConverters());
+        FakeStoreProductDto response = restTemplate.execute(
+                "https://fakestoreapi.com/products/" + id, HttpMethod.PATCH, requestCallback, requestExtractor
+        );
+        return convertFakeStoreProductToProduct(response);
+    }
+
     public Product addProduct(@RequestBody Product product){
-        return new Product();
+        // Convert Product to DTO expected by FakeStore
+        FakeStoreProductDto dto = new FakeStoreProductDto();
+        dto.setTitle(product.getTitle());
+        dto.setPrice(product.getPrice());
+        dto.setDescription(product.getDescription());
+        dto.setImage(product.getImageUrl());
+        dto.setCategory(product.getCategory().getName());
+
+        FakeStoreProductDto response = restTemplate.postForObject(
+                "https://fakestoreapi.com/products",
+                dto,
+                FakeStoreProductDto.class
+        );
+        return convertFakeStoreProductToProduct(response);
+    }
+
+    @Override
+    public void deleteProduct(Long id) {
+        restTemplate.delete("https://fakestoreapi.com/products/" + id);
     }
 
 }

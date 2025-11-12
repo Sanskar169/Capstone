@@ -1,12 +1,14 @@
 package com.product.productservice.models;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class Category {
+@Entity
+public class Category extends BaseModel {
 
-    private Long id;
     private String name;
 }
